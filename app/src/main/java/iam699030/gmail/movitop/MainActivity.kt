@@ -151,6 +151,7 @@ class MainActivity : AppCompatActivity() {
         if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             centerOnMyLocation()
         } else {
+            showNearbyLocationUnavailable()
             showSnackbar(R.string.map_location_unavailable, Snackbar.LENGTH_LONG)
         }
     }
@@ -576,11 +577,18 @@ class MainActivity : AppCompatActivity() {
      */
     private fun centerOnMyLocation() {
         lifecycleScope.launch {
+            // Show a spinner while waiting — otherwise the Home pane is blank
+            // for up to ONE_SHOT_FIX_TIMEOUT_MS and looks frozen.
+            nearbyListEmpty.visibility = View.GONE
+            nearbyProgress.visibility = View.VISIBLE
             val fix = withTimeoutOrNull(LocationTracker.ONE_SHOT_FIX_TIMEOUT_MS) {
                 LocationTracker(this@MainActivity).updates(includeNetwork = true).firstOrNull()
             }
             val point = fix ?: ManualLocationRepository(this@MainActivity).get()?.let { GeoPoint(it.lat, it.lon) }
             if (point == null) {
+                // No GPS and no manual fallback: stop the spinner and tell the
+                // user what to do, instead of leaving the pane blank.
+                showNearbyLocationUnavailable()
                 showSnackbar(R.string.map_location_unavailable, Snackbar.LENGTH_LONG)
                 return@launch
             }
@@ -591,6 +599,13 @@ class MainActivity : AppCompatActivity() {
             mapView.model.mapViewPosition.center = LatLong(point.lat, point.lon)
             mapView.model.mapViewPosition.zoomLevel = 15.toByte()
         }
+    }
+
+    /** Home pane state when no location could be determined: no spinner, and a hint to search manually. */
+    private fun showNearbyLocationUnavailable() {
+        nearbyProgress.visibility = View.GONE
+        nearbyListEmpty.setText(R.string.nearby_location_unavailable)
+        nearbyListEmpty.visibility = View.VISIBLE
     }
 
     private fun setupHomePane() {
@@ -705,6 +720,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshNearbyList(origin: GeoPoint) {
         nearbyLoadJob?.cancel()
         nearbyProgress.visibility = View.VISIBLE
+        nearbyListEmpty.setText(R.string.nearby_empty)
         nearbyListEmpty.visibility = View.GONE
         nearbyLoadJob = lifecycleScope.launch {
             val (southWest, northEast) = boundingBox(origin, NEARBY_RADIUS_METERS)
@@ -959,7 +975,11 @@ class MainActivity : AppCompatActivity() {
     private fun performSearch() {
         val origin = viewModel.uiState.value.originQuery.trim()
         val destination = viewModel.uiState.value.destinationQuery.trim()
-        if (origin.isEmpty() || destination.isEmpty()) return
+        if (origin.isEmpty() || destination.isEmpty()) {
+            // Was a silent no-op, which looked like the button was broken.
+            showSnackbar(R.string.search_error_missing_places, Snackbar.LENGTH_LONG)
+            return
+        }
         viewModel.search()
     }
 
