@@ -113,6 +113,7 @@
     <!-- Network / errors -->
     <string name="search_error_network">Oops, my satellite link dropped 🛰️. Is the routing engine running?</string>
     <string name="search_error_missing_places">Choose both a starting point and a destination first.</string>
+    <string name="map_file_missing_hint">The offline map file (israel.map) is not installed. Re-import a data package that includes it.</string>
     <string name="search_error_no_data">No offline transit data is installed on this device yet. Tap the import button to add it.</string>
     <string name="search_error_place">I couldn\'t find %1$s on the map 🗺️. Try a more specific name, maybe with the city.</string>
     <string name="search_no_routes">I couldn\'t find any route for that. Try another destination?</string>
