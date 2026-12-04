@@ -40,9 +40,9 @@ jobs:
           chmod +x gradlew
           set -o pipefail
           ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log || {
-            { grep -E '^e: ' build.log; grep -A8 'What went wrong' build.log; } | grep -v '^\s*$' | head -60 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+            { grep -E '^e: ' build.log || true; grep -A10 'What went wrong' build.log || true; tail -n 25 build.log; } > errors.txt
+            msg=$(head -c 6000 errors.txt | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Gradle build failed::${msg}"
             exit 1
           }
 
