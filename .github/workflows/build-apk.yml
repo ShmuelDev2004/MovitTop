@@ -39,7 +39,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log || {
+          ./gradlew --no-daemon "-Dorg.gradle.java.home=$JAVA_HOME" assembleDebug 2>&1 | tee build.log || {
             { grep -E '^e: ' build.log || true; grep -A10 'What went wrong' build.log || true; tail -n 25 build.log; } > errors.txt
             msg=$(head -c 6000 errors.txt | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
             echo "::error title=Gradle build failed::${msg}"
@@ -47,11 +47,11 @@ jobs:
           }
 
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon "-Dorg.gradle.java.home=$JAVA_HOME" testDebugUnitTest
 
       - name: Lint (report only)
         continue-on-error: true
-        run: ./gradlew --no-daemon lintDebug
+        run: ./gradlew --no-daemon "-Dorg.gradle.java.home=$JAVA_HOME" lintDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
