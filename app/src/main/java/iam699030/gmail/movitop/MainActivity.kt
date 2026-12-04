@@ -65,7 +65,7 @@ import iam699030.gmail.movitop.data.RouteStepAdapter
 import iam699030.gmail.movitop.data.TripTime
 import iam699030.gmail.movitop.map.MapThemeHelper
 import iam699030.gmail.movitop.map.StationMarkersController
-import iam699030.gmail.movitop.nav.LocationTracker
+import iam699030.gmail.movitop.nav.CurrentLocation
 import iam699030.gmail.movitop.nav.haversineMeters
 import iam699030.gmail.movitop.nearby.NearbyFilter
 import iam699030.gmail.movitop.nearby.NearbyListAdapter
@@ -148,11 +148,10 @@ class MainActivity : AppCompatActivity() {
         // identical launcher, which already does this) — tapping "my
         // location" after saying no would just do nothing, with no hint
         // why, especially once Android stops re-prompting after a denial.
-        if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
-            centerOnMyLocation()
-        } else {
-            showSnackbar(R.string.map_location_unavailable, Snackbar.LENGTH_LONG)
-        }
+        // Denied still goes through centerOnMyLocation(): CurrentLocation
+        // falls back to the manual address from Settings when there is one,
+        // and only shows "unavailable" when there truly is nothing to use.
+        centerOnMyLocation(userInitiated = true)
     }
 
     // Android 13+ hides a foreground service's notification (the on-device
@@ -557,40 +556,64 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    /** Requests one fix (GPS raced against network location, see [LocationTracker]) and recenters the map on it. */
-    private fun requestMyLocation() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            centerOnMyLocation()
-        } else {
+    /**
+     * Recenters the map on "my location" (see [CurrentLocation]). Asks for the
+     * location permission first only when it could actually help — never on a
+     * GPS-less device that already has a manual address set in Settings.
+     */
+    private fun requestMyLocation(userInitiated: Boolean = true) {
+        if (CurrentLocation.shouldRequestPermission(this) && (userInitiated || CurrentLocation.hasGps(this))) {
             requestLocationPermission.launch(
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             )
+        } else {
+            centerOnMyLocation(userInitiated)
         }
     }
 
+    private var locateJob: Job? = null
+
     /**
-     * If no fix arrives in time, falls back to the address set in Settings (see
-     * [ManualLocationRepository]), if any.
+     * Resolves the current location (live fix, or the manual address from
+     * Settings — see [CurrentLocation]) and recenters the map on it. A second
+     * press while one lookup is still running is ignored rather than stacking
+     * up parallel GPS requests.
      */
-    private fun centerOnMyLocation() {
-        lifecycleScope.launch {
-            val fix = withTimeoutOrNull(LocationTracker.ONE_SHOT_FIX_TIMEOUT_MS) {
-                LocationTracker(this@MainActivity).updates(includeNetwork = true).firstOrNull()
-            }
-            val point = fix ?: ManualLocationRepository(this@MainActivity).get()?.let { GeoPoint(it.lat, it.lon) }
-            if (point == null) {
-                showSnackbar(R.string.map_location_unavailable, Snackbar.LENGTH_LONG)
+    private fun centerOnMyLocation(userInitiated: Boolean = true) {
+        if (locateJob?.isActive == true) return
+        locateJob = lifecycleScope.launch {
+            val result = CurrentLocation.resolve(this@MainActivity)
+            if (result == null) {
+                if (!CurrentLocation.hasGps(this@MainActivity)) {
+                    showNoGpsSetManualHint()
+                } else if (userInitiated) {
+                    showSnackbar(R.string.map_location_unavailable, Snackbar.LENGTH_LONG)
+                }
                 return@launch
             }
-            if (fix == null) {
-                showSnackbar(R.string.location_using_manual_fallback, Snackbar.LENGTH_SHORT)
+            when (result.source) {
+                CurrentLocation.Source.MANUAL_FALLBACK ->
+                    showSnackbar(R.string.location_using_manual_fallback, Snackbar.LENGTH_SHORT)
+                CurrentLocation.Source.MANUAL_NO_GPS ->
+                    if (userInitiated) showSnackbar(R.string.location_using_manual_no_gps, Snackbar.LENGTH_SHORT)
+                CurrentLocation.Source.LIVE -> Unit
             }
+            val point = result.point
             refreshNearbyList(point)
             mapView.model.mapViewPosition.center = LatLong(point.lat, point.lon)
             mapView.model.mapViewPosition.zoomLevel = 15.toByte()
         }
+    }
+
+    /** GPS-less device with no manual address yet: point straight at the Settings screen that fixes it. */
+    private fun showNoGpsSetManualHint() {
+        // A long fixed duration rather than LENGTH_INDEFINITE: on keypad-only
+        // devices there is no swipe to dismiss, and it would otherwise cover
+        // the bottom of a 2.5" screen until the action is pressed.
+        Snackbar.make(findViewById(R.id.main), R.string.location_no_gps_set_manual, NO_GPS_HINT_DURATION_MS)
+            .setAnchorView(resultsSheetView)
+            .setAction(R.string.settings_title) { startActivity(Intent(this, SettingsActivity::class.java)) }
+            .show()
     }
 
     private fun setupHomePane() {
@@ -634,9 +657,10 @@ class MainActivity : AppCompatActivity() {
         tripHistoryAdapter.submitList(tripHistoryRepository.getAll())
         updateTripHistoryVisibility()
 
-        // Loads once on launch — reuses whichever GPS fix requestMyLocation()'s
-        // permission flow produces, same as tapping the map's location button.
-        requestMyLocation()
+        // Loads once on launch — same lookup as tapping the map's location
+        // button, but without the permission prompt on a GPS-less device
+        // (where it would only ever enable slow network location).
+        requestMyLocation(userInitiated = false)
     }
 
     /** Expands the sheet to reveal the search form — the touch-drag equivalent
@@ -1449,6 +1473,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        private const val NO_GPS_HINT_DURATION_MS = 10_000
         private const val MIN_ZOOM = 2
         private const val MAX_ZOOM = 20
         private const val FULL_SCHEDULE_WINDOW_SECONDS = 24 * 60 * 60
