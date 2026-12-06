@@ -38,7 +38,9 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build debug APK
-        run: ./gradlew --no-daemon :app:assembleDebug
+        # gradle.properties pins org.gradle.java.home to a macOS JDK path on the
+        # developer's machine; override it with the runner's JDK 17 here.
+        run: ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" :app:assembleDebug
 
       - name: Show native libraries packaged per ABI
         run: |
