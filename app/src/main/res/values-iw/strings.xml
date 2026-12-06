@@ -9,6 +9,14 @@
     <string name="motis_engine_ready">מנוע הניווט מוכן</string>
     <string name="motis_engine_stopped">מנוע הניווט הופסק</string>
 
+    <!-- מצב מוגבל: במכשירי 32 ביט אין מנוע ניתוב MOTIS (ראו EngineSupport) -->
+    <string name="limited_mode_title">מצב מוגבל</string>
+    <string name="limited_mode_banner">מצב מוגבל: חיפוש מסלולים וניווט אינם זמינים במכשירי 32 ביט.</string>
+    <string name="limited_mode_message">מכשיר זה פועל בגרסת 32 ביט של אנדרואיד, ומנוע הניתוב הלא-מקוון (MOTIS) קיים רק למכשירי 64 ביט. לכן חיפוש מסלולים וניווט חי כבויים.\n\nהמפה, לוחות הזמנים של הקווים, עמדות טעינת רב-קו ובחירת מיקום ידני ממשיכים לפעול כרגיל.</string>
+    <string name="limited_mode_search_unavailable">חיפוש מסלולים אינו זמין במכשירי 32 ביט.</string>
+    <string name="limited_mode_details_action">פרטים</string>
+    <string name="limited_mode_ok">הבנתי</string>
+
     <!-- Origin/destination search form (Hebrew) -->
     <string name="search_origin_hint">מוצא</string>
     <string name="search_destination_hint">יעד</string>

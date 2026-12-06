@@ -38,8 +38,16 @@ android {
         // unchanged — compile_motis_graph.sh still uses it directly as its
         // dev-machine preprocessing binary, this filter only affects what
         // Gradle packages into the APK.
+        //
+        // armeabi-v7a (32-bit ARM) is packaged too, but ONLY as a ~1 KB empty
+        // stub (jniLibs/armeabi-v7a/libmovitop_stub.so, see
+        // build_stub_armeabi_v7a.sh) — there is no 32-bit MOTIS. Without any
+        // armeabi-v7a native library Android rejects the install on 32-bit
+        // devices (INSTALL_FAILED_NO_MATCHING_ABIS), even though the Kotlin
+        // app itself is architecture-neutral. Those devices run in "limited
+        // mode" (see EngineSupport.kt): no route search or navigation.
         ndk {
-            abiFilters += "arm64-v8a"
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 

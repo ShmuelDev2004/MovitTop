@@ -134,6 +134,12 @@ class MotisForegroundService : Service() {
             File(motisDataDir(context), "data/config.yml").isFile
 
         fun start(context: Context) {
+            // 32-bit devices have no MOTIS binary (see EngineSupport) — don't
+            // spin up a foreground service + notification that can only fail.
+            if (EngineSupport.isLimitedMode) {
+                Log.i(TAG, "32-bit device — routing engine not started (limited mode)")
+                return
+            }
             val intent = Intent(context, MotisForegroundService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

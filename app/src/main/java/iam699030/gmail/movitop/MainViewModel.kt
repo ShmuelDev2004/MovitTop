@@ -71,6 +71,18 @@ class MainViewModel(
         val destination = _uiState.value.destinationQuery.trim()
         if (origin.isEmpty() || destination.isEmpty()) return
 
+        // 32-bit devices have no routing engine at all (see EngineSupport) —
+        // say so plainly instead of failing as a generic network error.
+        if (EngineSupport.isLimitedMode) {
+            _uiState.update {
+                it.copy(
+                    routingState = RoutingState.Idle,
+                    errorMessage = getString(R.string.limited_mode_search_unavailable)
+                )
+            }
+            return
+        }
+
         // Without this check, a fresh install with no imported graph fails
         // every search against a routing engine that can never come up, and
         // reports it as the same generic "network error" as an actual outage

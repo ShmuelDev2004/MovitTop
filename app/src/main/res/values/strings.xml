@@ -15,6 +15,14 @@
     <string name="motis_engine_ready">Navigation Engine is Ready</string>
     <string name="motis_engine_stopped">Navigation engine stopped</string>
 
+    <!-- Limited mode: 32-bit devices have no MOTIS routing engine (see EngineSupport) -->
+    <string name="limited_mode_title">Limited mode</string>
+    <string name="limited_mode_banner">Limited mode: route search and navigation aren\'t available on 32-bit devices.</string>
+    <string name="limited_mode_message">This device runs a 32-bit version of Android, and the offline routing engine (MOTIS) is only available for 64-bit devices. Route search and live navigation are therefore turned off.\n\nThe map, line schedules, Rav-Kav charging stations and manual location selection keep working as usual.</string>
+    <string name="limited_mode_search_unavailable">Route search isn\'t available on 32-bit devices.</string>
+    <string name="limited_mode_details_action">Details</string>
+    <string name="limited_mode_ok">Got it</string>
+
     <!-- Origin/destination search form -->
     <string name="search_origin_hint">Origin</string>
     <string name="search_destination_hint">Destination</string>

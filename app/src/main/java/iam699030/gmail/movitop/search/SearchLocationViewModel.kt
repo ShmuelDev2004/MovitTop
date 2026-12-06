@@ -3,6 +3,7 @@ package iam699030.gmail.movitop.search
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import iam699030.gmail.movitop.EngineSupport
 import iam699030.gmail.movitop.R
 import iam699030.gmail.movitop.data.GeocodePlace
 import iam699030.gmail.movitop.data.MotisRepository
@@ -97,6 +98,16 @@ class SearchLocationViewModel(
         }
         _isSearching.value = true
         val israelLabel = getApplication<Application>().getString(R.string.country_israel)
+        if (EngineSupport.isLimitedMode) {
+            // No geocoder without MOTIS (32-bit, see EngineSupport): offer the
+            // bundled cities that have real coordinates, so a pick is usable
+            // as a manual location instead of the (0,0) "unresolved" sentinel.
+            _results.value = PlaceSuggestions.localMatchesWithCoordinates(trimmed).map { (name, point) ->
+                GeocodePlace(name = name, subtitle = israelLabel, lat = point.lat, lon = point.lon)
+            }
+            _isSearching.value = false
+            return
+        }
         _results.value = PlaceSuggestions.localMatches(trimmed).map { name ->
             GeocodePlace(name = name, subtitle = israelLabel, lat = 0.0, lon = 0.0)
         }

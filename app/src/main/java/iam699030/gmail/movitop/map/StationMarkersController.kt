@@ -52,6 +52,10 @@ class StationMarkersController(
     private val mapView: MapView,
     private val scope: CoroutineScope,
     private val motisRepository: MotisRepository,
+    // False on 32-bit devices (limited mode, see EngineSupport): transit
+    // stops come from the MOTIS engine, so there is nothing to fetch there.
+    // Rav-Kav stations and POIs come from bundled assets and still show.
+    private val transitStopsEnabled: Boolean = true,
     private val ravKavRepository: RavKavStationsRepository,
     private val poiRepository: PoiRepository,
     private val onStopSelected: (TransitStopPlace) -> Unit,
@@ -117,7 +121,7 @@ class StationMarkersController(
             }
         }
 
-        if (zoom < STOPS_MIN_ZOOM) {
+        if (zoom < STOPS_MIN_ZOOM || !transitStopsEnabled) {
             clearLayers(stopMarkers)
         } else {
             stopsFetchJob?.cancel()

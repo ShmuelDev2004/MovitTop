@@ -112,7 +112,9 @@ class SplashActivity : AppCompatActivity() {
      * user on the splash screen.
      */
     private suspend fun waitForEngineReady(timeoutMillis: Long) {
-        if (!MotisForegroundService.hasOfflineData(this)) return
+        // Limited mode (32-bit): no engine is ever started, so there is
+        // nothing to wait for — polling would just burn the full timeout.
+        if (EngineSupport.isLimitedMode || !MotisForegroundService.hasOfflineData(this)) return
 
         val client = OkHttpClient.Builder()
             .connectTimeout(1, TimeUnit.SECONDS)
