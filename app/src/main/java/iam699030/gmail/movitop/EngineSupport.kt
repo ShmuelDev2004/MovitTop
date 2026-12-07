@@ -38,13 +38,16 @@ object EngineSupport {
         Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() &&
             File(context.applicationInfo.nativeLibraryDir, MotisBinaryManager.BINARY_NAME).let { it.isFile && it.length() > 0 }
 
+    @Volatile
+    private var lowEndCache: Boolean? = null
+
     /** Whether the device is small enough that the lite engine is the better default. */
     fun isLowEndDevice(context: Context): Boolean {
+        lowEndCache?.let { return it }
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        if (am.isLowRamDevice) return true
         val info = ActivityManager.MemoryInfo()
         am.getMemoryInfo(info)
-        return info.totalMem in 1 until MIN_RAM_FOR_MOTIS_BYTES
+        return (am.isLowRamDevice || info.totalMem in 1 until MIN_RAM_FOR_MOTIS_BYTES).also { lowEndCache = it }
     }
 
     fun engine(context: Context): Engine {

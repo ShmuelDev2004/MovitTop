@@ -102,6 +102,9 @@ android {
         jniLibs {
             useLegacyPackaging = true
             if (liteApk) excludes += "**/libmotis.so"
+            // CI's emulator test (lite-engine-device-test.yml) runs on an x86
+            // image; an APK with ARM-only native libs wouldn't install there.
+            if (project.findProperty("noNativeLibs") == "true") excludes += "**/*.so"
         }
     }
 }

@@ -1,0 +1,71 @@
+# End-to-end test of the lite routing engine on a real Android runtime:
+# builds this week's lite_router.bin from the national GTFS feed, boots a
+# 32-bit Android 8.0 emulator (the kind of OS the small target phones run),
+# and runs app/src/androidTest/.../LiteEngineDeviceTest.kt against it —
+# place search, transit routes with step details, arrive-by, map stops, and
+# that the main and settings screens start.
+
+name: Lite engine device test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "feature/**"
+    paths:
+      - 'app/**'
+      - 'build_lite_router.py'
+      - '.github/workflows/lite-engine-device-test.yml'
+
+jobs:
+  device-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build lite_router.bin from the current GTFS feed
+        run: |
+          pip install --quiet pandas numpy
+          curl -fL --retry 5 --retry-delay 5 -o gtfs.zip \
+            https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip
+          python3 build_lite_router.py --gtfs gtfs.zip --output lite_router.bin
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build app + test APKs (no native libs, so they install on the x86 emulator)
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" -PnoNativeLibs=true \
+            :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the device test on a 32-bit Android 8.0 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          arch: x86
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 1024
+          script: |
+            adb push lite_router.bin /data/local/tmp/lite_router.bin
+            adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+            adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e class iam699030.gmail.movitop.LiteEngineDeviceTest iam699030.gmail.movitop.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+            adb logcat -d -s AndroidRuntime:E LiteEngine:* | tail -n 80
+            grep -q "OK (" instrument.log
