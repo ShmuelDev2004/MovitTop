@@ -45,7 +45,6 @@ import iam699030.gmail.movitop.data.ManualLocationRepository
 import iam699030.gmail.movitop.data.MapLeg
 import iam699030.gmail.movitop.data.MotisRepository
 import iam699030.gmail.movitop.data.NearbyDeparture
-import iam699030.gmail.movitop.data.PlaceSuggestions
 import iam699030.gmail.movitop.data.Poi
 import iam699030.gmail.movitop.data.PoiRepository
 import iam699030.gmail.movitop.data.RavKavStationsRepository
@@ -253,7 +252,6 @@ class MainActivity : AppCompatActivity() {
 
     private var pendingSearchField: String = SearchLocationActivity.FIELD_ORIGIN
     private var noOfflineDataSnackbar: Snackbar? = null
-    private var limitedModeSnackbar: Snackbar? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -441,10 +439,6 @@ class MainActivity : AppCompatActivity() {
      * Surface that state explicitly instead, with a direct way to fix it.
      */
     private fun checkOfflineDataAvailability() {
-        if (EngineSupport.isLimitedMode) {
-            showLimitedModeBannerIfNeeded()
-            return
-        }
         if (MotisForegroundService.hasOfflineData(this)) {
             noOfflineDataSnackbar?.dismiss()
             noOfflineDataSnackbar = null
@@ -457,36 +451,6 @@ class MainActivity : AppCompatActivity() {
             .setAction(R.string.no_offline_data_action) {
                 startActivity(Intent(this, DataImportActivity::class.java))
             }.also { it.show() }
-    }
-
-    /**
-     * 32-bit devices run in limited mode (see EngineSupport): map, line
-     * schedules, Rav-Kav stations and manual location work, route search and
-     * navigation don't. Shown until the user opens the explanation once.
-     */
-    private fun showLimitedModeBannerIfNeeded() {
-        if (EngineSupport.hasSeenLimitedModeNotice(this)) return
-        if (limitedModeSnackbar?.isShown == true) return
-        limitedModeSnackbar = Snackbar.make(
-            findViewById(R.id.main), R.string.limited_mode_banner, Snackbar.LENGTH_INDEFINITE
-        ).setAnchorView(resultsSheetView)
-            .setAction(R.string.limited_mode_details_action) {
-                EngineSupport.markLimitedModeNoticeSeen(this)
-                showLimitedModeDialog()
-            }.also { snackbar ->
-                // The default 2-line cap would clip the Hebrew/English text.
-                snackbar.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
-                    ?.maxLines = 4
-                snackbar.show()
-            }
-    }
-
-    private fun showLimitedModeDialog() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.limited_mode_title)
-            .setMessage(R.string.limited_mode_message)
-            .setPositiveButton(R.string.limited_mode_ok, null)
-            .show()
     }
 
     /**
@@ -575,7 +539,6 @@ class MainActivity : AppCompatActivity() {
             mapView = mapView,
             scope = lifecycleScope,
             motisRepository = motisRepository,
-            transitStopsEnabled = EngineSupport.isSupported,
             ravKavRepository = ravKavRepository,
             poiRepository = poiRepository,
             onStopSelected = { stop -> showStopDepartures(stop) },
@@ -801,7 +764,7 @@ class MainActivity : AppCompatActivity() {
         nearbyListEmpty.visibility = View.GONE
         nearbyLoadJob = lifecycleScope.launch {
             val (southWest, northEast) = boundingBox(origin, NEARBY_RADIUS_METERS)
-            val departures = if (EngineSupport.isSupported && MotisForegroundService.hasOfflineData(this@MainActivity)) {
+            val departures = if (MotisForegroundService.hasOfflineData(this@MainActivity)) {
                 motisRepository.nearbyDepartures(origin).map { NearbyListItem.Departure(it) }
             } else {
                 emptyList()
@@ -994,9 +957,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Stays enabled (a disabled button can't take D-pad focus, so keypad
-        // users would never see why) — dimmed instead, and tapping it explains.
-        if (EngineSupport.isLimitedMode) searchButton.alpha = 0.5f
         searchButton.setOnClickListener { performSearch() }
         searchButton.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_UP &&
@@ -1053,12 +1013,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun performSearch() {
-        // 32-bit devices have no routing engine (see EngineSupport) — explain
-        // instead of silently doing nothing, even before the fields are filled.
-        if (EngineSupport.isLimitedMode) {
-            showLimitedModeDialog()
-            return
-        }
         val origin = viewModel.uiState.value.originQuery.trim()
         val destination = viewModel.uiState.value.destinationQuery.trim()
         if (origin.isEmpty() || destination.isEmpty()) {
@@ -1122,10 +1076,6 @@ class MainActivity : AppCompatActivity() {
         viewModel.uiState.value.originCoord?.let { return it }
         val query = viewModel.uiState.value.originQuery.trim()
         if (query.isEmpty()) return null
-        if (EngineSupport.isLimitedMode) {
-            // No geocoder without MOTIS — fall back to the bundled city table.
-            return PlaceSuggestions.localMatchesWithCoordinates(query, 1).firstOrNull()?.second
-        }
         return try {
             motisRepository.geocodePlaces(query).firstOrNull()?.let { GeoPoint(it.lat, it.lon) }
         } catch (e: Exception) {

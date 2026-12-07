@@ -9,14 +9,6 @@
     <string name="motis_engine_ready">מנוע הניווט מוכן</string>
     <string name="motis_engine_stopped">מנוע הניווט הופסק</string>
 
-    <!-- מצב מוגבל: במכשירי 32 ביט אין מנוע ניתוב MOTIS (ראו EngineSupport) -->
-    <string name="limited_mode_title">מצב מוגבל</string>
-    <string name="limited_mode_banner">מצב מוגבל: חיפוש מסלולים וניווט אינם זמינים במכשירי 32 ביט.</string>
-    <string name="limited_mode_message">מכשיר זה פועל בגרסת 32 ביט של אנדרואיד, ומנוע הניתוב הלא-מקוון (MOTIS) קיים רק למכשירי 64 ביט. לכן חיפוש מסלולים וניווט חי כבויים.\n\nהמפה, לוחות הזמנים של הקווים, עמדות טעינת רב-קו ובחירת מיקום ידני ממשיכים לפעול כרגיל.</string>
-    <string name="limited_mode_search_unavailable">חיפוש מסלולים אינו זמין במכשירי 32 ביט.</string>
-    <string name="limited_mode_details_action">פרטים</string>
-    <string name="limited_mode_ok">הבנתי</string>
-
     <!-- Origin/destination search form (Hebrew) -->
     <string name="search_origin_hint">מוצא</string>
     <string name="search_destination_hint">יעד</string>
@@ -305,4 +297,13 @@
     <string name="location_no_gps_set_manual">אין GPS במכשיר הזה. הגדירו את המיקום שלכם בהגדרות כדי לראות מה קרוב ולתכנן ממנו מסלולים.</string>
     <string name="nav_schedule_mode_hint">אין GPS — ההתקדמות לפי לוח הזמנים. אם הגעתם מוקדם יותר, לחצו על חץ \"שלב הבא\".</string>
     <string name="nav_stops_remaining_estimated">בערך עוד %1$d תחנות (לפי לוח הזמנים) — רדו ב-%2$s</string>
+    <string name="settings_engine_title">מנוע חישוב המסלולים</string>
+    <string name="settings_engine_description">המנוע הקל עובד בכל מכשיר — גם במכשירי 32 ביט עם זיכרון קטן — ותופס הרבה פחות מקום אחסון. המנוע המלא (MOTIS) נותן הנחיות הליכה מדויקות לפי הרחובות, אבל דורש מכשיר 64 ביט חזק.</string>
+    <string name="settings_engine_auto">אוטומטי (מומלץ)</string>
+    <string name="settings_engine_lite">מנוע קל</string>
+    <string name="settings_engine_full">מנוע מלא (MOTIS)</string>
+    <string name="settings_engine_current">בשימוש כעת: %1$s</string>
+    <string name="settings_engine_lite_only">מכשיר זה משתמש במנוע הקל (המנוע המלא דורש מכשיר 64 ביט).</string>
+    <string name="settings_engine_needs_data">למנוע הזה עדיין אין נתוני תחבורה במכשיר — יש לייבא חבילת נתונים.</string>
+    <string name="data_import_error_no_lite_data">החבילה הזו מגרסה ישנה ואין בה נתונים למנוע הקל. יש להוריד את חבילת הנתונים העדכנית.</string>
 </resources>

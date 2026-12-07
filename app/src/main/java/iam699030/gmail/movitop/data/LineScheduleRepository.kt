@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.util.Log
+import iam699030.gmail.movitop.lite.LiteEngine
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -249,9 +250,26 @@ class LineScheduleRepository(private val context: Context) {
         }
     }
 
-    /** One trip's full stop-by-stop list, in order, each with its arrival time. */
+    /**
+     * One trip's full stop-by-stop list, in order, each with its arrival time.
+     * The lite data package ships this DB without its (by far largest)
+     * stop_times table to save storage on small devices — the same
+     * information then comes from the lite engine's timetable instead.
+     */
     fun findTripStops(tripId: String): List<TripStop> {
         if (!isAvailable() || tripId.isBlank()) return emptyList()
+        val db = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY)
+        val hasStopTimes = db.use {
+            it.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'stop_times'", null)
+                .use { cursor -> cursor.moveToFirst() }
+        }
+        if (!hasStopTimes) {
+            return LiteEngine.tripStops(context, tripId).orEmpty().map { (name, time) -> TripStop(name, time) }
+        }
+        return findTripStopsInDb(tripId)
+    }
+
+    private fun findTripStopsInDb(tripId: String): List<TripStop> {
         val db = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY)
         return try {
             db.use {

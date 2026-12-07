@@ -17,6 +17,8 @@ import iam699030.gmail.movitop.nav.NavigationStep
 import iam699030.gmail.movitop.nav.RideStop
 import iam699030.gmail.movitop.nav.haversineMeters
 import iam699030.gmail.movitop.nav.pointAtFraction
+import iam699030.gmail.movitop.lite.EngineAwareApi
+import iam699030.gmail.movitop.lite.LiteEngine
 import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -42,7 +44,13 @@ private const val MIN_WALK_BADGE_SECONDS = 60
  */
 class RealMotisRepository(
     private val context: Context,
-    baseUrl: String = "${MotisBinaryManager.BASE_URL}/"
+    baseUrl: String = "${MotisBinaryManager.BASE_URL}/",
+    /**
+     * When non-null, used instead of the default for every call. By default
+     * each call goes to whichever engine EngineSupport picks: the MOTIS HTTP
+     * server, or the in-process lite engine on devices that can't run MOTIS.
+     */
+    engineApi: MotisApi? = null
 ) : MotisRepository {
 
     private val retrofit: Retrofit = Retrofit.Builder()
@@ -68,7 +76,8 @@ class RealMotisRepository(
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
-    private val api: MotisApi = retrofit.create(MotisApi::class.java)
+    private val liteApi: MotisApi = LiteEngine.api(context)
+    private val api: MotisApi = engineApi ?: EngineAwareApi(context, retrofit.create(MotisApi::class.java), liteApi)
     private val geocoder = PlaceGeocoder(api)
 
     // Broad/short geocode prefixes (e.g. 2 typed characters) can take MOTIS's
@@ -77,7 +86,7 @@ class RealMotisRepository(
     // failure as "no suggestions this keystroke" and falls back to local
     // matches (see geocodePlaces below), so it should fail fast instead of
     // blocking on the shared 30s read timeout meant for real route requests.
-    private val autocompleteApi: MotisApi = Retrofit.Builder()
+    private val autocompleteApi: MotisApi = engineApi ?: EngineAwareApi(context, full = Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(
             OkHttpClient.Builder()
@@ -87,7 +96,7 @@ class RealMotisRepository(
         )
         .addConverterFactory(GsonConverterFactory.create())
         .build()
-        .create(MotisApi::class.java)
+        .create(MotisApi::class.java), lite = liteApi)
 
     // Several TRANSIT options can share the same [TransportMode] (e.g. two
     // different lines a minute apart), so getRouteDetail can't re-derive which

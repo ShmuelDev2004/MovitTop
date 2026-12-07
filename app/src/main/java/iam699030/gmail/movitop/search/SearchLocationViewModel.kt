@@ -3,7 +3,7 @@ package iam699030.gmail.movitop.search
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import iam699030.gmail.movitop.EngineSupport
+import iam699030.gmail.movitop.MotisForegroundService
 import iam699030.gmail.movitop.R
 import iam699030.gmail.movitop.data.GeocodePlace
 import iam699030.gmail.movitop.data.MotisRepository
@@ -98,10 +98,10 @@ class SearchLocationViewModel(
         }
         _isSearching.value = true
         val israelLabel = getApplication<Application>().getString(R.string.country_israel)
-        if (EngineSupport.isLimitedMode) {
-            // No geocoder without MOTIS (32-bit, see EngineSupport): offer the
-            // bundled cities that have real coordinates, so a pick is usable
-            // as a manual location instead of the (0,0) "unresolved" sentinel.
+        if (!MotisForegroundService.hasOfflineData(getApplication())) {
+            // No routing data installed yet, so no geocoder: offer the bundled
+            // cities that have real coordinates, so a pick is usable (e.g. as
+            // a manual location) instead of the (0,0) "unresolved" sentinel.
             _results.value = PlaceSuggestions.localMatchesWithCoordinates(trimmed).map { (name, point) ->
                 GeocodePlace(name = name, subtitle = israelLabel, lat = point.lat, lon = point.lon)
             }

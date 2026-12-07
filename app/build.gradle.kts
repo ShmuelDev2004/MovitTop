@@ -9,6 +9,11 @@ plugins {
 // passwords; it's absent on CI/other machines, so release signing there
 // silently falls back to unsigned rather than failing the build.
 val keystorePropertiesFile = rootProject.file("keystore.properties")
+
+// `./gradlew assembleDebug -PliteApk=true` builds the small-device APK: the
+// same app without the ~50MB MOTIS binary (libmotis.so), so it always uses
+// the lite engine — for phones where every MB of storage counts.
+val liteApk = (project.findProperty("liteApk") as String?)?.toBoolean() == true
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
         keystorePropertiesFile.inputStream().use { load(it) }
@@ -23,8 +28,8 @@ android {
         applicationId = "iam699030.gmail.movitop"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = if (liteApk) "1.5-lite" else "1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -44,8 +49,8 @@ android {
         // build_stub_armeabi_v7a.sh) — there is no 32-bit MOTIS. Without any
         // armeabi-v7a native library Android rejects the install on 32-bit
         // devices (INSTALL_FAILED_NO_MATCHING_ABIS), even though the Kotlin
-        // app itself is architecture-neutral. Those devices run in "limited
-        // mode" (see EngineSupport.kt): no route search or navigation.
+        // app itself is architecture-neutral. Those devices route with the
+        // pure-Kotlin lite engine instead (see EngineSupport.kt / lite/).
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -96,6 +101,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            if (liteApk) excludes += "**/libmotis.so"
         }
     }
 }

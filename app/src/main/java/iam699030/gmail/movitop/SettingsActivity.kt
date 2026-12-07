@@ -65,6 +65,49 @@ class SettingsActivity : AppCompatActivity() {
             )
         )
         refreshManualLocationUi()
+        setupEngineChoice()
+    }
+
+    private fun setupEngineChoice() {
+        val buttons: Map<EngineSupport.Preference, MaterialButton> = mapOf(
+            EngineSupport.Preference.AUTO to findViewById<MaterialButton>(R.id.engineAutoButton),
+            EngineSupport.Preference.LITE to findViewById<MaterialButton>(R.id.engineLiteButton),
+            EngineSupport.Preference.FULL to findViewById<MaterialButton>(R.id.engineFullButton)
+        )
+        val canRunMotis = EngineSupport.canRunMotis(this)
+        if (!canRunMotis) {
+            // 32-bit device or an APK without the MOTIS binary: there is no choice to make.
+            buttons.values.forEach { it.visibility = View.GONE }
+        }
+        buttons.forEach { (preference, button) ->
+            button.setOnClickListener {
+                EngineSupport.setPreference(this, preference)
+                // Starts MOTIS, or stops it when the lite engine is now in use.
+                MotisForegroundService.start(this)
+                refreshEngineUi(buttons)
+                if (!MotisForegroundService.hasOfflineData(this)) {
+                    Snackbar.make(button, R.string.settings_engine_needs_data, Snackbar.LENGTH_LONG).show()
+                }
+            }
+        }
+        refreshEngineUi(buttons)
+    }
+
+    private fun refreshEngineUi(buttons: Map<EngineSupport.Preference, MaterialButton>) {
+        val engineName = getString(
+            if (EngineSupport.isLite(this)) R.string.settings_engine_lite else R.string.settings_engine_full
+        )
+        findViewById<TextView>(R.id.engineStatusText).text = if (EngineSupport.canRunMotis(this)) {
+            getString(R.string.settings_engine_current, engineName)
+        } else {
+            getString(R.string.settings_engine_lite_only)
+        }
+        val current = EngineSupport.preference(this)
+        buttons.forEach { (preference, button) ->
+            val selected = preference == current
+            button.setBackgroundColor(getColor(if (selected) R.color.movitop_primary else R.color.movitop_chip_bg))
+            button.setTextColor(getColor(if (selected) R.color.movitop_on_primary else R.color.movitop_chip_text))
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

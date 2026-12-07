@@ -1,44 +1,77 @@
 package iam699030.gmail.movitop
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import java.io.File
 
 /**
- * Whether this device can run the on-device MOTIS routing engine at all.
+ * Picks which routing engine this device uses.
  *
- * MOTIS (libmotis.so) is built exclusively for 64-bit ABIs, and its graph
- * (~1.7 GB for Israel) could not be loaded by a 32-bit process on a 1–2 GB
- * device anyway. Everything else in the app is plain Kotlin and runs fine on
- * 32-bit hardware, so instead of refusing to install there, the APK also
- * ships an empty armeabi-v7a stub library (see build_stub_armeabi_v7a.sh) and
- * the app runs in **limited mode** on such devices:
+ *  - [Engine.MOTIS] — the full on-device MOTIS server (libmotis.so, a native
+ *    64-bit binary, reading a ~1.7GB graph). Street-accurate walking routes,
+ *    but needs a 64-bit Android, plenty of RAM and several GB of storage.
+ *  - [Engine.LITE] — the pure-Kotlin engine in [iam699030.gmail.movitop.lite]
+ *    (RAPTOR over a ~35MB memory-mapped timetable). Same features in the app —
+ *    route search, nearby departures, stop markers, place search, live
+ *    navigation — with straight-line walking estimates instead of street
+ *    routing. Runs on 32-bit devices, 1GB RAM and small storage.
  *
- *  - works: map, line schedules, Rav-Kav stations and POIs on the map,
- *    manual location selection, settings and data import;
- *  - disabled: route search, nearby departures, transit-stop markers and live
- *    navigation (all of which need MOTIS), with a clear message instead.
- *
- * [Build.SUPPORTED_64_BIT_ABIS] is empty on 32-bit-only devices, including
- * 64-bit-capable CPUs running a 32-bit-only Android build — which is exactly
- * the case where a 64-bit libmotis.so can't be executed.
+ * Automatic choice: LITE whenever MOTIS can't run (32-bit-only Android, or an
+ * APK built without libmotis.so), on low-RAM devices, or when only lite data
+ * is installed. The user can override it in Settings ([setPreference]).
  */
 object EngineSupport {
 
-    /** True when the MOTIS engine can run on this device (a 64-bit ABI is available). */
-    val isSupported: Boolean by lazy { Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() }
+    enum class Engine { MOTIS, LITE }
 
-    /** True on 32-bit devices: route search and navigation are unavailable. */
-    val isLimitedMode: Boolean get() = !isSupported
+    enum class Preference { AUTO, LITE, FULL }
+
+    /** Below this much RAM the full engine competes with the app itself for memory. */
+    private const val MIN_RAM_FOR_MOTIS_BYTES = 2_500L * 1024 * 1024
 
     private const val PREFS_NAME = "engine_support"
-    private const val KEY_NOTICE_SEEN = "limited_mode_notice_seen"
+    private const val KEY_PREFERENCE = "engine_preference"
 
-    /** Whether the user already opened the limited-mode explanation (so the banner stops reappearing). */
-    fun hasSeenLimitedModeNotice(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_NOTICE_SEEN, false)
+    /** Whether the native MOTIS engine can run here at all (64-bit ABI and the binary present). */
+    fun canRunMotis(context: Context): Boolean =
+        Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() &&
+            File(context.applicationInfo.nativeLibraryDir, MotisBinaryManager.BINARY_NAME).let { it.isFile && it.length() > 0 }
 
-    fun markLimitedModeNoticeSeen(context: Context) {
+    /** Whether the device is small enough that the lite engine is the better default. */
+    fun isLowEndDevice(context: Context): Boolean {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        if (am.isLowRamDevice) return true
+        val info = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(info)
+        return info.totalMem in 1 until MIN_RAM_FOR_MOTIS_BYTES
+    }
+
+    fun engine(context: Context): Engine {
+        if (!canRunMotis(context)) return Engine.LITE
+        val hasMotisGraph = MotisForegroundService.hasMotisGraph(context)
+        val hasLiteData = MotisForegroundService.hasLiteData(context)
+        return when (preference(context)) {
+            Preference.LITE -> Engine.LITE
+            Preference.FULL -> Engine.MOTIS
+            Preference.AUTO -> when {
+                isLowEndDevice(context) -> Engine.LITE
+                !hasMotisGraph && hasLiteData -> Engine.LITE
+                else -> Engine.MOTIS
+            }
+        }
+    }
+
+    fun isLite(context: Context): Boolean = engine(context) == Engine.LITE
+
+    fun preference(context: Context): Preference =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_NOTICE_SEEN, true).apply()
+            .getString(KEY_PREFERENCE, null)
+            ?.let { runCatching { Preference.valueOf(it) }.getOrNull() }
+            ?: Preference.AUTO
+
+    fun setPreference(context: Context, preference: Preference) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_PREFERENCE, preference.name).apply()
     }
 }

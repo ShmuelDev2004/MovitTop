@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import iam699030.gmail.movitop.lite.LiteEngine
 import java.io.File
 import kotlin.concurrent.thread
 
@@ -131,13 +132,23 @@ class MotisForegroundService : Service() {
          * failure, which otherwise look identical to the user.
          */
         fun hasOfflineData(context: Context): Boolean =
+            if (EngineSupport.isLite(context)) hasLiteData(context) else hasMotisGraph(context)
+
+        /** The full MOTIS graph (only in the "full" data package). */
+        fun hasMotisGraph(context: Context): Boolean =
             File(motisDataDir(context), "data/config.yml").isFile
 
+        /** The lite engine's timetable (in both the "full" and the "lite" data package). */
+        fun hasLiteData(context: Context): Boolean =
+            File(motisDataDir(context), "data/${LiteEngine.FILE_NAME}").isFile
+
         fun start(context: Context) {
-            // 32-bit devices have no MOTIS binary (see EngineSupport) — don't
-            // spin up a foreground service + notification that can only fail.
-            if (EngineSupport.isLimitedMode) {
-                Log.i(TAG, "32-bit device — routing engine not started (limited mode)")
+            // The lite engine (see EngineSupport) runs inside the app process
+            // itself — no MOTIS child process, so no foreground service or
+            // ongoing notification either.
+            if (EngineSupport.isLite(context)) {
+                Log.i(TAG, "Lite routing engine in use — MOTIS service not started")
+                stop(context)
                 return
             }
             val intent = Intent(context, MotisForegroundService::class.java)

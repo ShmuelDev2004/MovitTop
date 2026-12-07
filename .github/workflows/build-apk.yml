@@ -1,21 +1,30 @@
 name: Build APK
 
-# Builds an installable (debug-signed) APK and uploads it as a workflow
-# artifact. Run it by hand from the Actions tab ("Run workflow"), or it runs
-# automatically on pushes to the 32-bit limited-mode branch.
+# Builds two installable APKs and uploads them as workflow artifacts:
+#   movitop.apk       — full app (MOTIS engine for strong 64-bit phones, plus
+#                       the lite engine for everything else);
+#   movitop-lite.apk  — the same app without the ~50MB MOTIS binary, for small
+#                       devices (32-bit, little RAM/storage). Always uses the
+#                       lite engine.
+# On the default branch the APKs are also published to the rolling
+# `app-latest` GitHub Release, next to the transit-data packages.
 #
-# A debug-signed APK is used on purpose: the release signing config reads
-# keystore.properties, which is gitignored and absent on CI, so an
-# assembleRelease build here would be unsigned and not installable.
+# Signing: debug-signed (release signing needs keystore.properties, which is
+# gitignored). If the CI_DEBUG_KEYSTORE_B64 secret is set, that keystore is
+# used so every build has the same signature and installs as an update over
+# the previous one; otherwise each runner's throwaway debug key is used.
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches:
-      - feature/32bit-limited-mode
+      - movitop-android-v2
+      - "feature/**"
+      - "fix/**"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -34,24 +43,60 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Use the stable CI signing key (if configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.CI_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Using the stable CI debug keystore"
+          fi
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Build debug APK
-        # gradle.properties pins org.gradle.java.home to a macOS JDK path on the
-        # developer's machine; override it with the runner's JDK 17 here.
-        run: ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" :app:assembleDebug
+      # gradle.properties pins org.gradle.java.home to a macOS JDK path on the
+      # developer's machine; override it with the runner's JDK 17 here.
+      - name: Unit tests
+        run: ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" :app:testDebugUnitTest
 
-      - name: Show native libraries packaged per ABI
+      - name: Build full APK
         run: |
-          APK="$(ls app/build/outputs/apk/debug/*.apk | head -n1)"
-          echo "APK: $APK ($(du -h "$APK" | cut -f1))"
-          unzip -l "$APK" | grep -E 'lib/[^/]+/.+\.so' || true
+          ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" :app:assembleDebug
+          mkdir -p out
+          cp app/build/outputs/apk/debug/*.apk out/movitop.apk
 
-      - name: Upload APK
+      - name: Build lite APK (no MOTIS binary)
+        run: |
+          ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" -PliteApk=true :app:assembleDebug
+          cp app/build/outputs/apk/debug/*.apk out/movitop-lite.apk
+
+      - name: Show APK sizes and packaged native libraries
+        run: |
+          for apk in out/*.apk; do
+            echo "== $apk ($(du -h "$apk" | cut -f1))"
+            unzip -l "$apk" | grep -E 'lib/[^/]+/.+\.so' || true
+          done
+
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: movittop-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: movitop-apks
+          path: out/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish to the app-latest release (default branch only)
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="app-latest"
+          NOTES="Built from ${GITHUB_SHA::7}. movitop-lite.apk: small/32-bit devices. movitop.apk: everything else."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/movitop.apk out/movitop-lite.apk --clobber
+            gh release edit "$TAG" --title "Movitop app — latest build" --notes "$NOTES"
+          else
+            gh release create "$TAG" out/movitop.apk out/movitop-lite.apk --title "Movitop app — latest build" --notes "$NOTES"
+          fi

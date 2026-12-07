@@ -15,14 +15,6 @@
     <string name="motis_engine_ready">Navigation Engine is Ready</string>
     <string name="motis_engine_stopped">Navigation engine stopped</string>
 
-    <!-- Limited mode: 32-bit devices have no MOTIS routing engine (see EngineSupport) -->
-    <string name="limited_mode_title">Limited mode</string>
-    <string name="limited_mode_banner">Limited mode: route search and navigation aren\'t available on 32-bit devices.</string>
-    <string name="limited_mode_message">This device runs a 32-bit version of Android, and the offline routing engine (MOTIS) is only available for 64-bit devices. Route search and live navigation are therefore turned off.\n\nThe map, line schedules, Rav-Kav charging stations and manual location selection keep working as usual.</string>
-    <string name="limited_mode_search_unavailable">Route search isn\'t available on 32-bit devices.</string>
-    <string name="limited_mode_details_action">Details</string>
-    <string name="limited_mode_ok">Got it</string>
-
     <!-- Origin/destination search form -->
     <string name="search_origin_hint">Origin</string>
     <string name="search_destination_hint">Destination</string>
@@ -311,4 +303,13 @@
     <string name="location_no_gps_set_manual">This device has no GPS. Set your location in Settings to see what\'s nearby and plan trips from it.</string>
     <string name="nav_schedule_mode_hint">No GPS — progress follows the timetable. Use the next-step arrow if you get there sooner.</string>
     <string name="nav_stops_remaining_estimated">About %1$d stops left (by timetable) — get off at %2$s</string>
+    <string name="settings_engine_title">Routing engine</string>
+    <string name="settings_engine_description">The light engine works on every device — including 32-bit phones with little memory — and needs far less storage. The full engine (MOTIS) gives street-accurate walking directions, but needs a strong 64-bit device.</string>
+    <string name="settings_engine_auto">Automatic (recommended)</string>
+    <string name="settings_engine_lite">Light engine</string>
+    <string name="settings_engine_full">Full engine (MOTIS)</string>
+    <string name="settings_engine_current">In use now: %1$s</string>
+    <string name="settings_engine_lite_only">This device uses the light engine (the full engine needs a 64-bit device).</string>
+    <string name="settings_engine_needs_data">This engine has no transit data on the device yet — import a data package.</string>
+    <string name="data_import_error_no_lite_data">This package is from an older version and has no data for the light engine. Download the latest data package.</string>
 </resources>
