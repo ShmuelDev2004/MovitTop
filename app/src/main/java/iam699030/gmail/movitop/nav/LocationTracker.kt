@@ -2,6 +2,7 @@ package iam699030.gmail.movitop.nav
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -37,6 +38,9 @@ import kotlinx.coroutines.flow.callbackFlow
  */
 class LocationTracker(private val context: Context) {
 
+    /** Whether this device has a satellite GPS receiver at all (many low-end/keypad phones don't). */
+    fun hasGpsHardware(): Boolean = hasGpsHardware(context)
+
     fun isGpsAvailable(): Boolean {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return false
@@ -71,7 +75,7 @@ class LocationTracker(private val context: Context) {
         // indoors/under weak sky view. elapsedRealtimeNanos is a single
         // monotonic clock shared by every provider, so the freshest cached
         // fix across providers is comparable directly.
-        providers.mapNotNull { manager.getLastKnownLocation(it) }
+        providers.mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.elapsedRealtimeNanos }
             ?.let { last ->
                 val ageMs = SystemClock.elapsedRealtime() - last.elapsedRealtimeNanos / 1_000_000L
@@ -96,14 +100,51 @@ class LocationTracker(private val context: Context) {
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
         }
 
-        providers.forEach { provider ->
-            manager.requestLocationUpdates(provider, MIN_UPDATE_INTERVAL_MS, MIN_UPDATE_DISTANCE_M, listener)
+        // Permission can be revoked from system settings while a session is
+        // running, and some ROMs throw IllegalArgumentException for a
+        // provider they listed a moment ago — either way, end the flow
+        // quietly so callers fall back instead of crashing.
+        try {
+            providers.forEach { provider ->
+                manager.requestLocationUpdates(provider, MIN_UPDATE_INTERVAL_MS, MIN_UPDATE_DISTANCE_M, listener)
+            }
+        } catch (_: SecurityException) {
+            manager.removeUpdates(listener)
+            close()
+            return@callbackFlow
+        } catch (_: IllegalArgumentException) {
+            manager.removeUpdates(listener)
+            close()
+            return@callbackFlow
         }
 
         awaitClose { manager.removeUpdates(listener) }
     }
 
     companion object {
+        /**
+         * Checks both the declared hardware feature and the provider list —
+         * some cheap devices misreport one of the two, and a device that
+         * reports neither definitely can't produce a satellite fix.
+         */
+        fun hasGpsHardware(context: Context): Boolean {
+            val feature = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS)
+            val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            val provider = try {
+                manager?.allProviders?.contains(LocationManager.GPS_PROVIDER) == true
+            } catch (_: Exception) {
+                false
+            }
+            return feature || provider
+        }
+
+        /**
+         * One-shot wait when the only live source is network location (no GPS
+         * hardware): it answers within a few seconds or — offline — never, so
+         * waiting the full GPS cold-start timeout would only stall the UI.
+         */
+        const val NETWORK_ONLY_FIX_TIMEOUT_MS = 8_000L
+
         private const val MIN_UPDATE_INTERVAL_MS = 2_000L
         private const val MIN_UPDATE_DISTANCE_M = 3f
         private const val MAX_CACHED_FIX_AGE_MS = 2 * 60 * 1_000L

@@ -2,6 +2,7 @@ package iam699030.gmail.movitop
 
 import android.content.Intent
 import android.os.Bundle
+import iam699030.gmail.movitop.lite.LiteEngine
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
@@ -112,7 +113,17 @@ class SplashActivity : AppCompatActivity() {
      * user on the splash screen.
      */
     private suspend fun waitForEngineReady(timeoutMillis: Long) {
+        // The lite engine runs in-process and is ready immediately — polling
+        // the MOTIS port would just burn the full timeout.
         if (!MotisForegroundService.hasOfflineData(this)) return
+        if (EngineSupport.isLite(this)) {
+            // Use the splash time to map the timetable and build the place
+            // index, so the first search on the main screen is quick.
+            withTimeoutOrNull(timeoutMillis) {
+                withContext(Dispatchers.Default) { LiteEngine.warmUp(this@SplashActivity) }
+            }
+            return
+        }
 
         val client = OkHttpClient.Builder()
             .connectTimeout(1, TimeUnit.SECONDS)

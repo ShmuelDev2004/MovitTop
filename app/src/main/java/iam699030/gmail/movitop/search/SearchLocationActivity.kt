@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -28,8 +29,9 @@ import iam699030.gmail.movitop.SimpleTextWatcher
 import iam699030.gmail.movitop.data.GeocodePlace
 import iam699030.gmail.movitop.data.ManualLocationRepository
 import iam699030.gmail.movitop.data.PinnedSlot
-import iam699030.gmail.movitop.nav.LocationTracker
+import iam699030.gmail.movitop.nav.CurrentLocation
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -60,7 +62,8 @@ class SearchLocationActivity : AppCompatActivity() {
     private val requestLocationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true) locateCurrentPosition() else showLocationUnavailable()
+        // Denied still tries: CurrentLocation falls back to the manual address from Settings.
+        locateCurrentPosition()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,6 +120,14 @@ class SearchLocationActivity : AppCompatActivity() {
             viewModel.setQuery(text)
         })
         searchInput.nextFocusDownId = R.id.resultsRecycler
+        // The keyboard's "search" key used to do nothing, so a typed name that
+        // wasn't tapped in the suggestions list never reached the main screen.
+        searchInput.setOnEditorActionListener { _, actionId, event ->
+            val isSubmit = actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+            if (isSubmit) submitTypedQuery() else false
+        }
 
         setupKeyHandling()
 
@@ -270,53 +281,66 @@ class SearchLocationActivity : AppCompatActivity() {
     }
 
     private fun onCurrentLocationSelected() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            locateCurrentPosition()
-        } else {
+        if (CurrentLocation.shouldRequestPermission(this)) {
             requestLocationPermission.launch(
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             )
+        } else {
+            locateCurrentPosition()
         }
     }
 
+    private var locateJob: Job? = null
+
     /**
-     * Races GPS against network location (see [LocationTracker]) — the pick is returned as-is,
-     * with no reverse-geocoded name. If no fix arrives in time, falls back to the address set in
-     * Settings (see [ManualLocationRepository]), if any.
+     * Resolves "my location" via [CurrentLocation] — a live fix is returned as-is with no
+     * reverse-geocoded name; otherwise (no fix in time, or a device with no GPS at all) the
+     * address set in Settings (see [ManualLocationRepository]) is used, if any.
      */
     private fun locateCurrentPosition() {
+        if (locateJob?.isActive == true) return
         currentLocationProgress.visibility = View.VISIBLE
-        lifecycleScope.launch {
-            val point = withTimeoutOrNull(LocationTracker.ONE_SHOT_FIX_TIMEOUT_MS) {
-                LocationTracker(this@SearchLocationActivity).updates(includeNetwork = true).firstOrNull()
-            }
+        locateJob = lifecycleScope.launch {
+            val result = CurrentLocation.resolve(this@SearchLocationActivity)
             currentLocationProgress.visibility = View.GONE
-            if (point != null) {
-                returnPlace(
+            when {
+                result == null -> showLocationUnavailable()
+                result.source == CurrentLocation.Source.LIVE -> returnPlace(
                     GeocodePlace(
                         name = getString(R.string.search_use_current_location),
                         subtitle = null,
-                        lat = point.lat,
-                        lon = point.lon,
+                        lat = result.point.lat,
+                        lon = result.point.lon,
                         id = SearchLocationViewModel.CURRENT_LOCATION_ID
                     )
                 )
-                return@launch
+                else -> {
+                    val manual = result.manualPlace ?: return@launch showLocationUnavailable()
+                    if (result.source == CurrentLocation.Source.MANUAL_FALLBACK) {
+                        Snackbar.make(currentLocationRow, R.string.location_using_manual_fallback, Snackbar.LENGTH_SHORT).show()
+                    }
+                    returnPlace(manual)
+                }
             }
-            val manual = ManualLocationRepository(this@SearchLocationActivity).get()
-            if (manual == null) {
-                showLocationUnavailable()
-                return@launch
-            }
-            Snackbar.make(currentLocationRow, R.string.location_using_manual_fallback, Snackbar.LENGTH_SHORT).show()
-            returnPlace(manual)
         }
     }
 
     private fun showLocationUnavailable() {
-        Snackbar.make(currentLocationRow, R.string.map_location_unavailable, Snackbar.LENGTH_LONG).show()
+        val message = if (CurrentLocation.hasGps(this)) R.string.map_location_unavailable else R.string.location_no_gps_set_manual
+        Snackbar.make(currentLocationRow, message, Snackbar.LENGTH_LONG).show()
+    }
+
+    /**
+     * Returns the best suggestion for what was typed, or the raw text itself
+     * (lat/lon 0,0 = "not resolved", geocoded later by name when routing).
+     */
+    private fun submitTypedQuery(): Boolean {
+        val typed = searchInput.text.toString().trim()
+        if (typed.isEmpty()) return false
+        // Results lag behind typing, so only trust a suggestion that matches the text.
+        val best = viewModel.results.value.firstOrNull { it.name.contains(typed, ignoreCase = true) }
+        returnPlace(best ?: GeocodePlace(name = typed, subtitle = null, lat = 0.0, lon = 0.0))
+        return true
     }
 
     private fun returnPlace(place: GeocodePlace) {

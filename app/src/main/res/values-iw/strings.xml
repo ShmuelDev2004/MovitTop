@@ -106,6 +106,8 @@
 
     <!-- Network / errors (Hebrew) -->
     <string name="search_error_network">אופס, נפל לי הקשר ללוויין 🛰️. האם מנוע הניתוב פועל?</string>
+    <string name="search_error_missing_places">יש לבחור גם נקודת התחלה וגם יעד לפני החיפוש.</string>
+    <string name="map_file_missing_hint">קובץ המפה (israel.map) לא מותקן. יש לייבא מחדש חבילת נתונים שכוללת אותו.</string>
     <string name="search_error_no_data">עדיין לא הותקנו נתוני תחבורה ציבורית במכשיר זה. הקישו על כפתור הייבוא כדי להוסיף אותם.</string>
     <string name="search_error_place">לא הצלחתי למצוא את %1$s 🗺️. נסו שם מדויק יותר, למשל עם שם העיר.</string>
     <string name="search_no_routes">לא מצאתי מסלול ליעד הזה. אולי ננסה יעד אחר?</string>
@@ -177,7 +179,7 @@
     <string name="settings_language_hebrew">עברית</string>
     <string name="settings_language_english">English (אנגלית)</string>
     <string name="settings_manual_location_title">מיקום ידני לגיבוי</string>
-    <string name="settings_manual_location_description">GPS לוויני עשוי לקחת זמן רב בתוך מבנים, או לא להצליח בכלל. הגדירו כאן כתובת, ו-MovitTop ישתמש בה עבור \"המיקום הנוכחי שלי\" בכל פעם שאיתור GPS לא מגיע בזמן.</string>
+    <string name="settings_manual_location_description">GPS לוויני עשוי לקחת זמן רב בתוך מבנים או לא להצליח בכלל — ובחלק מהמכשירים אין GPS בכלל. הגדירו כאן כתובת, ו-MovitTop ישתמש בה עבור \"המיקום הנוכחי שלי\" בכל פעם שאיתור GPS לא מגיע בזמן, ותמיד במכשיר בלי GPS.</string>
     <string name="settings_manual_location_not_set">לא הוגדר</string>
     <string name="settings_manual_location_set_button">הגדרת כתובת</string>
     <string name="settings_manual_location_change_button">שינוי כתובת</string>
@@ -209,6 +211,7 @@
     <string name="location_using_manual_fallback">איתור המיקום נתקע בזמן — משתמשים במיקום שהגדרתם בהגדרות.</string>
 
     <!-- Nearby departures (Hebrew) -->
+    <string name="nearby_location_unavailable">המיקום אינו זמין. אפשר עדיין לחפש יעד למעלה, או להגדיר כתובת גיבוי בהגדרות.</string>
     <string name="nearby_empty">לא נמצאו יציאות בקרבת מקום. נסו להתקרב לתחנה, או ודאו ש-GPS פעיל.</string>
     <string name="nearby_no_offline_data">עדיין לא הותקנו נתוני תחבורה ציבורית במכשיר זה — יש לייבא אותם ממסך המפה הראשי קודם.</string>
     <string name="nearby_minutes_until">בעוד %1$d דק׳</string>
@@ -290,4 +293,17 @@
     <string name="ravkav_days_thu">ה׳</string>
     <string name="ravkav_days_fri">ו׳</string>
     <string name="ravkav_days_sat">ש׳</string>
+    <string name="location_using_manual_no_gps">אין GPS במכשיר — משתמשים במיקום שהגדרתם בהגדרות.</string>
+    <string name="location_no_gps_set_manual">אין GPS במכשיר הזה. הגדירו את המיקום שלכם בהגדרות כדי לראות מה קרוב ולתכנן ממנו מסלולים.</string>
+    <string name="nav_schedule_mode_hint">אין GPS — ההתקדמות לפי לוח הזמנים. אם הגעתם מוקדם יותר, לחצו על חץ \"שלב הבא\".</string>
+    <string name="nav_stops_remaining_estimated">בערך עוד %1$d תחנות (לפי לוח הזמנים) — רדו ב-%2$s</string>
+    <string name="settings_engine_title">מנוע חישוב המסלולים</string>
+    <string name="settings_engine_description">המנוע הקל עובד בכל מכשיר — גם במכשירי 32 ביט עם זיכרון קטן — ותופס הרבה פחות מקום אחסון. המנוע המלא (MOTIS) נותן הנחיות הליכה מדויקות לפי הרחובות, אבל דורש מכשיר 64 ביט חזק.</string>
+    <string name="settings_engine_auto">אוטומטי (מומלץ)</string>
+    <string name="settings_engine_lite">מנוע קל</string>
+    <string name="settings_engine_full">מנוע מלא (MOTIS)</string>
+    <string name="settings_engine_current">בשימוש כעת: %1$s</string>
+    <string name="settings_engine_lite_only">מכשיר זה משתמש במנוע הקל (המנוע המלא דורש מכשיר 64 ביט).</string>
+    <string name="settings_engine_needs_data">למנוע הזה עדיין אין נתוני תחבורה במכשיר — יש לייבא חבילת נתונים.</string>
+    <string name="data_import_error_no_lite_data">החבילה הזו מגרסה ישנה ואין בה נתונים למנוע הקל. יש להוריד את חבילת הנתונים העדכנית.</string>
 </resources>

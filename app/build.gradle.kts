@@ -9,6 +9,11 @@ plugins {
 // passwords; it's absent on CI/other machines, so release signing there
 // silently falls back to unsigned rather than failing the build.
 val keystorePropertiesFile = rootProject.file("keystore.properties")
+
+// `./gradlew assembleDebug -PliteApk=true` builds the small-device APK: the
+// same app without the ~50MB MOTIS binary (libmotis.so), so it always uses
+// the lite engine — for phones where every MB of storage counts.
+val liteApk = (project.findProperty("liteApk") as String?)?.toBoolean() == true
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
         keystorePropertiesFile.inputStream().use { load(it) }
@@ -21,10 +26,10 @@ android {
 
     defaultConfig {
         applicationId = "iam699030.gmail.movitop"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 6
+        versionName = if (liteApk) "1.5-lite" else "1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -38,8 +43,16 @@ android {
         // unchanged — compile_motis_graph.sh still uses it directly as its
         // dev-machine preprocessing binary, this filter only affects what
         // Gradle packages into the APK.
+        //
+        // armeabi-v7a (32-bit ARM) is packaged too, but ONLY as a ~1 KB empty
+        // stub (jniLibs/armeabi-v7a/libmovitop_stub.so, see
+        // build_stub_armeabi_v7a.sh) — there is no 32-bit MOTIS. Without any
+        // armeabi-v7a native library Android rejects the install on 32-bit
+        // devices (INSTALL_FAILED_NO_MATCHING_ABIS), even though the Kotlin
+        // app itself is architecture-neutral. Those devices route with the
+        // pure-Kotlin lite engine instead (see EngineSupport.kt / lite/).
         ndk {
-            abiFilters += "arm64-v8a"
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
@@ -88,6 +101,10 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            if (liteApk) excludes += "**/libmotis.so"
+            // CI's emulator test (lite-engine-device-test.yml) runs on an x86
+            // image; an APK with ARM-only native libs wouldn't install there.
+            if (project.findProperty("noNativeLibs") == "true") excludes += "**/*.so"
         }
     }
 }
