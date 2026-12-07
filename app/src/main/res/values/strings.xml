@@ -191,7 +191,7 @@
     <string name="settings_language_hebrew">עברית (Hebrew)</string>
     <string name="settings_language_english">English</string>
     <string name="settings_manual_location_title">Manual location fallback</string>
-    <string name="settings_manual_location_description">Satellite GPS can take a long time indoors, or fail entirely. Set an address here and MovitTop will use it for \"my current location\" whenever a GPS fix doesn\'t arrive in time.</string>
+    <string name="settings_manual_location_description">Satellite GPS can take a long time indoors, or fail entirely — and some devices have no GPS at all. Set an address here and MovitTop will use it for \"my current location\" whenever a GPS fix doesn\'t arrive in time, or always on a device without GPS.</string>
     <string name="settings_manual_location_not_set">Not set</string>
     <string name="settings_manual_location_set_button">Set address</string>
     <string name="settings_manual_location_change_button">Change address</string>
@@ -304,4 +304,8 @@
     <string name="ravkav_days_thu">Thu</string>
     <string name="ravkav_days_fri">Fri</string>
     <string name="ravkav_days_sat">Sat</string>
+    <string name="location_using_manual_no_gps">This device has no GPS — using the location you set in Settings.</string>
+    <string name="location_no_gps_set_manual">This device has no GPS. Set your location in Settings to see what\'s nearby and plan trips from it.</string>
+    <string name="nav_schedule_mode_hint">No GPS — progress follows the timetable. Use the next-step arrow if you get there sooner.</string>
+    <string name="nav_stops_remaining_estimated">About %1$d stops left (by timetable) — get off at %2$s</string>
 </resources>

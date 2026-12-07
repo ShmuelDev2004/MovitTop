@@ -185,7 +185,7 @@
     <string name="settings_language_hebrew">עברית</string>
     <string name="settings_language_english">English (אנגלית)</string>
     <string name="settings_manual_location_title">מיקום ידני לגיבוי</string>
-    <string name="settings_manual_location_description">GPS לוויני עשוי לקחת זמן רב בתוך מבנים, או לא להצליח בכלל. הגדירו כאן כתובת, ו-MovitTop ישתמש בה עבור \"המיקום הנוכחי שלי\" בכל פעם שאיתור GPS לא מגיע בזמן.</string>
+    <string name="settings_manual_location_description">GPS לוויני עשוי לקחת זמן רב בתוך מבנים או לא להצליח בכלל — ובחלק מהמכשירים אין GPS בכלל. הגדירו כאן כתובת, ו-MovitTop ישתמש בה עבור \"המיקום הנוכחי שלי\" בכל פעם שאיתור GPS לא מגיע בזמן, ותמיד במכשיר בלי GPS.</string>
     <string name="settings_manual_location_not_set">לא הוגדר</string>
     <string name="settings_manual_location_set_button">הגדרת כתובת</string>
     <string name="settings_manual_location_change_button">שינוי כתובת</string>
@@ -298,4 +298,8 @@
     <string name="ravkav_days_thu">ה׳</string>
     <string name="ravkav_days_fri">ו׳</string>
     <string name="ravkav_days_sat">ש׳</string>
+    <string name="location_using_manual_no_gps">אין GPS במכשיר — משתמשים במיקום שהגדרתם בהגדרות.</string>
+    <string name="location_no_gps_set_manual">אין GPS במכשיר הזה. הגדירו את המיקום שלכם בהגדרות כדי לראות מה קרוב ולתכנן ממנו מסלולים.</string>
+    <string name="nav_schedule_mode_hint">אין GPS — ההתקדמות לפי לוח הזמנים. אם הגעתם מוקדם יותר, לחצו על חץ \"שלב הבא\".</string>
+    <string name="nav_stops_remaining_estimated">בערך עוד %1$d תחנות (לפי לוח הזמנים) — רדו ב-%2$s</string>
 </resources>

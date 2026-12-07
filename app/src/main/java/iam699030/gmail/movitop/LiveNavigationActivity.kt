@@ -150,7 +150,12 @@ class LiveNavigationActivity : AppCompatActivity() {
         if (freshSteps != null) {
             PendingNavigation.steps = null
             steps = freshSteps
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            // No GPS receiver: skip the permission prompt entirely — it can't
+            // improve anything here (network location is far too coarse to
+            // track a route, see LocationTracker), and the engine runs in
+            // schedule mode either way.
+            if (!LocationTracker.hasGpsHardware(this) ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED
             ) {
                 startEngine()
@@ -273,9 +278,13 @@ class LiveNavigationActivity : AppCompatActivity() {
     }
 
     private fun startEngine() {
-        val hasGps = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        val hasGps = LocationTracker.hasGpsHardware(this) &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         val tracker = if (hasGps) LocationTracker(applicationContext) else null
+        // A new trip replaces any session still running in the background —
+        // stop it, or its schedule countdown would keep ticking invisibly.
+        PendingNavigation.activeEngine?.stop()
         engine = NavigationEngine(steps, tracker, reminderSettingsRepository.get())
         PendingNavigation.activeEngine = engine
         observeEngine()
@@ -286,11 +295,16 @@ class LiveNavigationActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { engine.state.collect { state -> renderState(state) } }
                 launch { engine.stepChanged.collect { vibrate() } }
-                launch { engine.reminderFired.collect { fireReminderAlert(it) } }
+                launch {
+                    engine.reminderFired.collect {
+                        fireReminderAlert(it)
+                        engine.consumeReminder()
+                    }
+                }
                 launch { engine.trackGps() }
             }
         }
-        engine.start(lifecycleScope)
+        engine.start()
     }
 
     private fun renderState(state: NavState) {
@@ -304,6 +318,7 @@ class LiveNavigationActivity : AppCompatActivity() {
             cardTitle.text = getString(R.string.nav_finished)
             cardTime.text = ""
             nextButton.isEnabled = false
+            prevButton.isEnabled = steps.isNotEmpty()
             updateDots(state.stepIndex)
             return
         }
@@ -322,7 +337,7 @@ class LiveNavigationActivity : AppCompatActivity() {
                 instructionText.text = getString(R.string.nav_walk_instruction, step.instruction, step.distanceMeters.roundToInt())
                 distanceText.text = state.distanceToTargetMeters?.let {
                     getString(R.string.nav_distance_meters, it.roundToInt())
-                } ?: ""
+                } ?: if (!state.gpsSupported) getString(R.string.nav_schedule_mode_hint) else ""
                 showInstructionCard(
                     label = getString(R.string.nav_card_label_walk),
                     title = step.instruction,
@@ -343,8 +358,12 @@ class LiveNavigationActivity : AppCompatActivity() {
                 instructionBar.visibility = View.VISIBLE
                 instructionText.text = instructionTextFor(step)
                 distanceText.text = state.ridingStopsRemaining?.let {
-                    getString(R.string.nav_reminder_fired_message, it, step.alightStopName)
-                } ?: ""
+                    getString(
+                        if (state.stopsEstimated) R.string.nav_stops_remaining_estimated else R.string.nav_reminder_fired_message,
+                        it,
+                        step.alightStopName
+                    )
+                } ?: if (!state.gpsSupported) getString(R.string.nav_schedule_mode_hint) else ""
                 showStopsList(step, state.ridingStopsRemaining)
             }
             is NavigationStep.Alight -> {
@@ -560,27 +579,33 @@ class LiveNavigationActivity : AppCompatActivity() {
         // ToneGenerator's volume is fixed at construction, and the user can change it in
         // settings between reminders — rebuild fresh each time rather than caching a stale volume.
         toneGenerator?.release()
-        val generator = ToneGenerator(
-            AudioManager.STREAM_NOTIFICATION,
-            volumePercent.coerceIn(ToneGenerator.MIN_VOLUME, ToneGenerator.MAX_VOLUME)
-        )
+        toneGenerator = null
+        // ToneGenerator's constructor throws RuntimeException when the audio
+        // system has no free track (common on low-RAM Android 8 devices) —
+        // a missed beep must never crash the trip; vibration/snackbar still fire.
+        val generator = try {
+            ToneGenerator(
+                AudioManager.STREAM_NOTIFICATION,
+                volumePercent.coerceIn(ToneGenerator.MIN_VOLUME, ToneGenerator.MAX_VOLUME)
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "ToneGenerator unavailable", e)
+            return
+        }
         toneGenerator = generator
         generator.startTone(ToneGenerator.TONE_PROP_BEEP, 400)
     }
 
     private fun vibrate() {
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+            (getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
-            getSystemService(VIBRATOR_SERVICE) as Vibrator
+            getSystemService(VIBRATOR_SERVICE) as? Vibrator
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createOneShot(150, VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(150)
-        }
+        // Some keypad phones ship without a vibration motor at all.
+        if (vibrator == null || !vibrator.hasVibrator()) return
+        vibrator.vibrate(VibrationEffect.createOneShot(150, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     /**
