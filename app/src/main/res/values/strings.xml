@@ -120,6 +120,8 @@
 
     <!-- Network / errors -->
     <string name="search_error_network">Oops, my satellite link dropped 🛰️. Is the routing engine running?</string>
+    <string name="search_error_missing_places">Choose both a starting point and a destination first.</string>
+    <string name="map_file_missing_hint">The offline map file (israel.map) is not installed. Re-import a data package that includes it.</string>
     <string name="search_error_no_data">No offline transit data is installed on this device yet. Tap the import button to add it.</string>
     <string name="search_error_place">I couldn\'t find %1$s on the map 🗺️. Try a more specific name, maybe with the city.</string>
     <string name="search_no_routes">I couldn\'t find any route for that. Try another destination?</string>
@@ -223,6 +225,7 @@
     <string name="location_using_manual_fallback">Location lookup timed out — using the location you set in Settings.</string>
 
     <!-- Nearby departures -->
+    <string name="nearby_location_unavailable">No location available. You can still search for a destination above, or set a fallback address in Settings.</string>
     <string name="nearby_empty">No upcoming departures found nearby. Try moving closer to a stop, or check GPS is on.</string>
     <string name="nearby_no_offline_data">No offline transit data is installed on this device yet — import it from the main map screen first.</string>
     <string name="nearby_minutes_until">in %1$d min</string>

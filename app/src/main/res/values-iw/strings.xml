@@ -114,6 +114,8 @@
 
     <!-- Network / errors (Hebrew) -->
     <string name="search_error_network">אופס, נפל לי הקשר ללוויין 🛰️. האם מנוע הניתוב פועל?</string>
+    <string name="search_error_missing_places">יש לבחור גם נקודת התחלה וגם יעד לפני החיפוש.</string>
+    <string name="map_file_missing_hint">קובץ המפה (israel.map) לא מותקן. יש לייבא מחדש חבילת נתונים שכוללת אותו.</string>
     <string name="search_error_no_data">עדיין לא הותקנו נתוני תחבורה ציבורית במכשיר זה. הקישו על כפתור הייבוא כדי להוסיף אותם.</string>
     <string name="search_error_place">לא הצלחתי למצוא את %1$s 🗺️. נסו שם מדויק יותר, למשל עם שם העיר.</string>
     <string name="search_no_routes">לא מצאתי מסלול ליעד הזה. אולי ננסה יעד אחר?</string>
@@ -217,6 +219,7 @@
     <string name="location_using_manual_fallback">איתור המיקום נתקע בזמן — משתמשים במיקום שהגדרתם בהגדרות.</string>
 
     <!-- Nearby departures (Hebrew) -->
+    <string name="nearby_location_unavailable">המיקום אינו זמין. אפשר עדיין לחפש יעד למעלה, או להגדיר כתובת גיבוי בהגדרות.</string>
     <string name="nearby_empty">לא נמצאו יציאות בקרבת מקום. נסו להתקרב לתחנה, או ודאו ש-GPS פעיל.</string>
     <string name="nearby_no_offline_data">עדיין לא הותקנו נתוני תחבורה ציבורית במכשיר זה — יש לייבא אותם ממסך המפה הראשי קודם.</string>
     <string name="nearby_minutes_until">בעוד %1$d דק׳</string>

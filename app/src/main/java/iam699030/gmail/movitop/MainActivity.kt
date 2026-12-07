@@ -363,6 +363,10 @@ class MainActivity : AppCompatActivity() {
         // a package — no need to relaunch the app to see it disappear.
         checkOfflineDataAvailability()
         refreshResumeChip()
+        addMapLayerIfAvailable()
+        if (mapRendererLayer == null) {
+            showSnackbar(R.string.map_file_missing_hint, Snackbar.LENGTH_LONG)
+        }
     }
 
     /**
@@ -496,6 +500,35 @@ class MainActivity : AppCompatActivity() {
         Snackbar.make(findViewById(R.id.main), message, duration).setAnchorView(resultsSheetView).show()
     }
 
+    private var mapTileCache: org.mapsforge.map.layer.cache.TileCache? = null
+    private var mapRendererLayer: TileRendererLayer? = null
+
+    /**
+     * Adds the offline map layer once israel.map exists. Called from setupMap and
+     * again from onResume: the file arrives via the data-import screen, and the
+     * map used to be built only in onCreate, so it stayed blank until a restart.
+     */
+    private fun addMapLayerIfAvailable() {
+        if (mapRendererLayer != null) return
+        val tileCache = mapTileCache ?: return
+        val mapFile = File(filesDir, "motis_data/israel.map")
+        if (!mapFile.exists()) {
+            Log.w(TAG, getString(R.string.map_missing_log, mapFile.absolutePath))
+            return
+        }
+        val rendererLayer = TileRendererLayer(
+            tileCache,
+            MapFile(mapFile),
+            mapView.model.mapViewPosition,
+            AndroidGraphicFactory.INSTANCE
+        )
+        rendererLayer.setXmlRenderTheme(MapThemeHelper.load(this))
+        // Index 0: keep the map under any markers that were added meanwhile.
+        mapView.layerManager.layers.add(0, rendererLayer)
+        mapRendererLayer = rendererLayer
+        mapView.layerManager.redrawLayers()
+    }
+
     private fun setupMap() {
         mapView.mapScaleBar.isVisible = false
         mapView.setBuiltInZoomControls(false)
@@ -522,28 +555,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val tileCache = AndroidUtil.createTileCache(
+        mapTileCache = AndroidUtil.createTileCache(
             this,
             "movitop_tiles_v2",
             mapView.model.displayModel.tileSize,
             1f,
             mapView.model.frameBufferModel.overdrawFactor
         )
-
-        val mapFile = File(filesDir, "motis_data/israel.map")
-        if (mapFile.exists()) {
-            val mapStore = MapFile(mapFile)
-            val rendererLayer = TileRendererLayer(
-                tileCache,
-                mapStore,
-                mapView.model.mapViewPosition,
-                AndroidGraphicFactory.INSTANCE
-            )
-            rendererLayer.setXmlRenderTheme(MapThemeHelper.load(this))
-            mapView.layerManager.layers.add(rendererLayer)
-        } else {
-            Log.w(TAG, getString(R.string.map_missing_log, mapFile.absolutePath))
-        }
+        addMapLayerIfAvailable()
 
         mapView.model.mapViewPosition.center = LatLong(31.9, 35.0)
         mapView.model.mapViewPosition.zoomLevel = 8.toByte()
@@ -619,8 +638,13 @@ class MainActivity : AppCompatActivity() {
     private fun centerOnMyLocation(userInitiated: Boolean = true) {
         if (locateJob?.isActive == true) return
         locateJob = lifecycleScope.launch {
+            // Show a spinner while waiting — otherwise the Home pane is blank
+            // for the whole GPS timeout and looks frozen.
+            nearbyListEmpty.visibility = View.GONE
+            nearbyProgress.visibility = View.VISIBLE
             val result = CurrentLocation.resolve(this@MainActivity)
             if (result == null) {
+                showNearbyLocationUnavailable()
                 if (!CurrentLocation.hasGps(this@MainActivity)) {
                     showNoGpsSetManualHint()
                 } else if (userInitiated) {
@@ -651,6 +675,13 @@ class MainActivity : AppCompatActivity() {
             .setAnchorView(resultsSheetView)
             .setAction(R.string.settings_title) { startActivity(Intent(this, SettingsActivity::class.java)) }
             .show()
+    }
+
+    /** Home pane state when no location could be determined: no spinner, and a hint to search manually. */
+    private fun showNearbyLocationUnavailable() {
+        nearbyProgress.visibility = View.GONE
+        nearbyListEmpty.setText(R.string.nearby_location_unavailable)
+        nearbyListEmpty.visibility = View.VISIBLE
     }
 
     private fun setupHomePane() {
@@ -766,6 +797,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshNearbyList(origin: GeoPoint) {
         nearbyLoadJob?.cancel()
         nearbyProgress.visibility = View.VISIBLE
+        nearbyListEmpty.setText(R.string.nearby_empty)
         nearbyListEmpty.visibility = View.GONE
         nearbyLoadJob = lifecycleScope.launch {
             val (southWest, northEast) = boundingBox(origin, NEARBY_RADIUS_METERS)
@@ -1029,7 +1061,11 @@ class MainActivity : AppCompatActivity() {
         }
         val origin = viewModel.uiState.value.originQuery.trim()
         val destination = viewModel.uiState.value.destinationQuery.trim()
-        if (origin.isEmpty() || destination.isEmpty()) return
+        if (origin.isEmpty() || destination.isEmpty()) {
+            // Was a silent no-op, which looked like the button was broken.
+            showSnackbar(R.string.search_error_missing_places, Snackbar.LENGTH_LONG)
+            return
+        }
         viewModel.search()
     }
 

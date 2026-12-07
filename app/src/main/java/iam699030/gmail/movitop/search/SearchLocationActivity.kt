@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -119,6 +120,14 @@ class SearchLocationActivity : AppCompatActivity() {
             viewModel.setQuery(text)
         })
         searchInput.nextFocusDownId = R.id.resultsRecycler
+        // The keyboard's "search" key used to do nothing, so a typed name that
+        // wasn't tapped in the suggestions list never reached the main screen.
+        searchInput.setOnEditorActionListener { _, actionId, event ->
+            val isSubmit = actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+            if (isSubmit) submitTypedQuery() else false
+        }
 
         setupKeyHandling()
 
@@ -319,6 +328,19 @@ class SearchLocationActivity : AppCompatActivity() {
     private fun showLocationUnavailable() {
         val message = if (CurrentLocation.hasGps(this)) R.string.map_location_unavailable else R.string.location_no_gps_set_manual
         Snackbar.make(currentLocationRow, message, Snackbar.LENGTH_LONG).show()
+    }
+
+    /**
+     * Returns the best suggestion for what was typed, or the raw text itself
+     * (lat/lon 0,0 = "not resolved", geocoded later by name when routing).
+     */
+    private fun submitTypedQuery(): Boolean {
+        val typed = searchInput.text.toString().trim()
+        if (typed.isEmpty()) return false
+        // Results lag behind typing, so only trust a suggestion that matches the text.
+        val best = viewModel.results.value.firstOrNull { it.name.contains(typed, ignoreCase = true) }
+        returnPlace(best ?: GeocodePlace(name = typed, subtitle = null, lat = 0.0, lon = 0.0))
+        return true
     }
 
     private fun returnPlace(place: GeocodePlace) {
