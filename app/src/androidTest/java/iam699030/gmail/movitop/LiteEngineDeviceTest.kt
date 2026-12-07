@@ -65,7 +65,7 @@ class LiteEngineDeviceTest {
     }
 
     @Test
-    fun placeSearchFindsCitiesAndStreets() = runBlocking {
+    fun placeSearchFindsCitiesAndStreets(): Unit = runBlocking {
         val repo = RealMotisRepository(context)
         val city = repo.geocodePlaces("מודיעין עילית")
         assertTrue("no city hits", city.any { it.lat != 0.0 })
@@ -74,7 +74,7 @@ class LiteEngineDeviceTest {
     }
 
     @Test
-    fun transitRouteWithDetailAndNavigationSteps() = runBlocking {
+    fun transitRouteWithDetailAndNavigationSteps(): Unit = runBlocking {
         val repo = RealMotisRepository(context)
         val tripTime = TripTime(nextWeekdayMorning())
         val options = repo.getRoutes("מודיעין עילית", "בני ברק", tripTime)
@@ -89,14 +89,14 @@ class LiteEngineDeviceTest {
     }
 
     @Test
-    fun arriveBySearchWorks() = runBlocking {
+    fun arriveBySearchWorks(): Unit = runBlocking {
         val repo = RealMotisRepository(context)
         val options = repo.getRoutes("ירושלים", "בית שמש", TripTime(nextWeekdayMorning() + 4 * 3_600_000L, arriveBy = true))
         assertTrue(options.any { it.mode == TransportMode.TRANSIT })
     }
 
     @Test
-    fun mapStopsAndStopDepartures() = runBlocking {
+    fun mapStopsAndStopDepartures(): Unit = runBlocking {
         val repo = RealMotisRepository(context)
         val stops = repo.stopsInBounds(
             iam699030.gmail.movitop.data.GeoPoint(31.92, 35.02),

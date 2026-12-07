@@ -106,6 +106,12 @@ class LiteGeocoder(private val data: LiteData) {
             hits += cityHit(cityIdx, 150 + (if (cityKey == q) 50 else 0) + spellingBonus(data.cityName(cityIdx), query))
         }
 
+        if (cityIdx >= 0 && restNoNumbers.isNotEmpty()) {
+            // "street + city" where the street isn't known: the city itself is
+            // still a usable answer, ranked below any real street/stop match.
+            hits += cityHit(cityIdx, 10)
+        }
+
         if (restNoNumbers.length >= 2) {
             // Streets.
             for (st in 0 until data.streetCount) {
